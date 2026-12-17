@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AR Cognitive Stress Protocol (4-Min Stroop & Arithmetic)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.82);
+      --border: rgba(148, 163, 184, 0.3);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Fullscreen Mirrored Front Camera */
+    #camera-container {
+      position: fixed;
+      inset: 0;
+      background: #020617;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+    }
+
+    video#front-cam {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1); /* Mirror mode */
+    }
+
+    /* Subtle face alignment guide */
+    #face-guide {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 260px;
+      height: 340px;
+      transform: translate(-50%, -52%);
+      border: 2px dashed rgba(255, 255, 255, 0.22);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* HUD Top Bar */
+    #hud-top {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .hud-pill {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    #timer-display {
+      font-variant-numeric: tabular-nums;
+      font-size: 22px;
+      color: var(--accent);
+    }
+
+    /* Social-Evaluative Threat Banner */
+    #eval-banner {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(220, 38, 38, 0.92);
+      border: 2px solid #fca5a5;
+      color: #fff;
+      padding: 8px 22px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      z-index: 12;
+      display: none;
+      box-shadow: 0 8px 24px rgba(220, 38, 38, 0.45);
+    }
+
+    /* Thermal Capture Cue Badge (T1a - T1d) */
+    #thermal-cue {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--warning);
+      color: #0f172a;
+      padding: 10px 20px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 15px;
+      z-index: 20;
+      display: none;
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.7);
+    }
+
+    /* AR Floating Stimulus Stage */
+    #ar-stage {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    /* Forehead-anchored Arithmetic Prompt */
+    #arithmetic-box {
+      position: absolute;
+      top: 17%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid var(--accent);
+      border-radius: 18px;
+      padding: 14px 28px;
+      text-align: center;
+      display: none;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    #arithmetic-rule {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    #arithmetic-target {
+      font-size: 42px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+    }
+
+    /* Floating Spatial AR Stroop Badge */
+    #stroop-badge {
+      position: absolute;
+      top: 42%;
+      left: 24%;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.95);
+      border: 4px solid #0f172a;
+      border-radius: 20px;
+      padding: 18px 34px;
+      font-size: 46px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+      display: none;
+      transition: top 0.25s ease, left 0.25s ease;
+    }
+
+    /* Trial Response Window Progress Bar */
+    #trial-bar-wrap {
+      position: fixed;
+      bottom: 112px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(520px, 86vw);
+      height: 10px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      overflow: hidden;
+      z-index: 10;
+      display: none;
+    }
+
+    #trial-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      transition: width 0.05s linear;
+    }
+
+    /* Bottom Control Bar (Touch Buttons OR Researcher Verbal Logging) */
+    #bottom-controls {
+      position: fixed;
+      bottom: 18px;
+      left: 16px;
+      right: 16px;
+      display: none;
+      justify-content: center;
+      gap: 12px;
+      z-index: 15;
+    }
+
+    .color-btn {
+      flex: 1;
+      max-width: 170px;
+      height: 74px;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      border-radius: 16px;
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+    }
+
+    .color-btn:active {
+      transform: scale(0.96);
+    }
+
+    .arith-btn {
+      flex: 1;
+      max-width: 240px;
+      height: 74px;
+      border-radius: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    /* Fullscreen Modal Screens (Setup, T2 Pause, NASA-TLX, Complete) */
+    .modal-screen {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 680px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 26px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+    }
+
+    h1, h2 {
+      margin: 0 0 10px 0;
+      font-size: 24px;
+    }
+
+    p {
+      margin: 0 0 16px 0;
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 15px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: #fff;
+      font-size: 16px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #0f172a;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .primary-btn:active {
+      opacity: 0.9;
+    }
+
+    /* NASA-TLX Sliders */
+    .tlx-row {
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+    }
+
+    .tlx-header {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 4px;
+    }
+
+    .tlx-desc {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      height: 28px;
+    }
+
+    .tlx-anchors {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Mirror Front Camera -->
+  <div id="camera-container">
+    <video id="front-cam" autoplay playsinline muted></video>
+  </div>
+  <div id="face-guide"></div>
+
+  <!-- Active AR HUD -->
+  <div id="hud-top" class="hidden">
+    <div class="hud-pill" id="block-label">Block 1/4: Spatial AR Stroop</div>
+    <div class="hud-pill" id="stats-label">Accuracy: 100% | Window: 2.0s</div>
+    <div class="hud-pill" id="timer-display">04:00</div>
+  </div>
+
+  <div id="eval-banner">PERFORMANCE: BELOW AVERAGE</div>
+  <div id="thermal-cue">CAPTURE THERMAL IMAGE NOW</div>
+
+  <!-- Floating AR Stimuli -->
+  <div id="ar-stage">
+    <div id="arithmetic-box">
+      <div id="arithmetic-rule">Subtract 13 Aloud From:</div>
+      <div id="arithmetic-target">1022</div>
+    </div>
+    <div id="stroop-badge">RED</div>
+  </div>
+
+  <div id="trial-bar-wrap">
+    <div id="trial-bar-fill"></div>
+  </div>
+
+  <!-- Input Controls -->
+  <div id="bottom-controls"></div>
+
+  <!-- SCREEN 1: Pre-Task Setup & Baseline T0 -->
+  <div id="setup-screen" class="modal-screen">
+    <div class="card">
+      <h1>AR Cognitive Stress Protocol (4-Min)</h1>
+      <p>Position the iPad on its stand <strong>60 cm</strong> at eye level and the Goyojo GW192A <strong>35 cm</strong> at a <strong>20° offset</strong>. Complete T0 Baseline thermal/IR measurements before starting.</p>
+
+      <div class="form-grid">
+        <div>
+          <label for="pid">Participant ID</label>
+          <input type="text" id="pid" value="P01" />
+        </div>
+        <div>
+          <label for="room-temp">Ambient Room Temp (°C)</label>
+          <input type="number" id="room-temp" step="0.1" value="23.0" />
+        </div>
+        <div>
+          <label for="vas-pre">T0 Baseline Stress VAS (0–10)</label>
+          <input type="number" id="vas-pre" min="0" max="10" step="1" value="2" />
+        </div>
+        <div>
+          <label for="input-mode">Response Logging Mode</label>
+          <select id="input-mode">
+            <option value="verbal">Verbal (Researcher Logs Correct/Error)</option>
+            <option value="touch">Participant On-Screen Touch Buttons</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="primary-btn" id="btn-init-cam" style="background:#334155; color:#fff; margin-bottom:10px;">
+        1. Enable Front Camera Mirror Preview
+      </button>
+      <button class="primary-btn" id="btn-start">
+        2. Start 4-Minute AR Stress Protocol
+      </button>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: T2 Immediate Post-Stress Measurement Hold -->
+  <div id="t2-screen" class="modal-screen hidden">
+    <div class="card" style="text-align:center;">
+      <h1 style="color: var(--warning);">4-Minute Task Complete — Capture T2 Now!</h1>
+      <p style="font-size:17px; color:#f8fafc;">
+        Keep the participant seated still. Immediately record <strong>3 paired handheld IR thermometer + GW192A forehead readings</strong> (within 60 seconds) before nasal temperature rebounds.
+      </p>
+      <div class="hud-pill" style="display:inline-block; margin-bottom:20px; font-size:24px;" id="t2-stopwatch">
+        Elapsed since task end: 0s
+      </div>
+      <button class="primary-btn" id="btn-to-tlx">
+        T2 Measurements Logged → Open NASA-TLX
+      </button>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: Raw NASA-TLX + Post-Stress VAS -->
+  <div id="tlx-screen" class="modal-screen hidden">
+    <div class="card">
+      <h2>Post-Task Workload Rating (Raw NASA-TLX)</h2>
+      <p>Rate your experience during the 4-minute AR task from <strong>0 to 100</strong> (step 5).</p>
+
+      <div class="tlx-row">
+        <div class="tlx-header"><span>1. Mental Demand</span><span id="val-mental">50</span></div>
+        <div class="tlx-desc">How mentally demanding was the AR task?</div>
+        <input type="range" id="tlx-mental" min="0" max="100" step="5" value="50" oninput="document.getElementById('val-mental').textContent=this.value" />
+        <div class="tlx-anchors"><span>0 (Very Low)</span><span>100 (Very High)</span></div>
+      </div>
+
+      <div class="tlx-row">
+        <div class="tlx-header"><span>2. Physical Demand</span><span id="val-physical">20</span></div>
+        <div class="tlx-desc">How physically demanding was sitting still / visual focus?</div>
+        <input type="range" id="tlx-physical" min="0" max="100" step="5" value="20" oninput="document.getElementById('val-physical').textContent=this.value" />
+        <div class="tlx-anchors"><span>0 (Very Low)</span><span>100 (Very High)</span></div>
+      </div>
+
+      <div class="tlx-row">
+        <div class="tlx-header"><span>3. Temporal Demand</span><span id="val-temporal">50</span></div>
+        <div class="tlx-desc">How hurried or rushed was the pace of the task?</div>
+        <input type="range" id="tlx-temporal" min="0" max="100" step="5" value="50" oninput="document.getElementById('val-temporal').textContent=this.value" />
+        <div class="tlx-anchors"><span>0 (Very Low)</span><span>100 (Very High)</span></div>
+      </div>
+
+      <div class="tlx-row">
+        <div class="tlx-header"><span>4. Performance (0 = Perfect, 100 = Failure)</span><span id="val-perf">50</span></div>
+        <div class="tlx-desc">How successful were you in accomplishing the task?</div>
+        <input type="range" id="tlx-perf" min="0" max="100" step="5" value="50" oninput="document.getElementById('val-perf').textContent=this.value" />
+        <div class="tlx-anchors"><span>0 (Perfect)</span><span>100 (Failure)</span></div>
+      </div>
+
+      <div class="tlx-row">
+        <div class="tlx-header"><span>5. Effort</span><span id="val-effort">50</span></div>
+        <div class="tlx-desc">How hard did you have to work to achieve your performance?</div>
+        <input type="range" id="tlx-effort" min="0" max="100" step="5" value="50" oninput="document.getElementById('val-effort').textContent=this.value" />
+        <div class="tlx-anchors"><span>0 (Very Low)</span><span>100 (Very High)</span></div>
+      </div>
+
+      <div class="tlx-row">
+        <div class="tlx-header"><span>6. Frustration</span><span id="val-frust">50</span></div>
+        <div class="tlx-desc">How stressed, irritated, or discouraged did you feel?</div>
+        <input type="range" id="tlx-frust" min="0" max="100" step="5" value="50" oninput="document.getElementById('val-frust').textContent=this.value" />
+        <div class="tlx-anchors"><span>0 (Very Low)</span><span>100 (Very High)</span></div>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <label for="vas-post">T2 Post-Stress VAS (0 = Not stressed at all, 10 = Extremely stressed)</label>
+        <input type="number" id="vas-post" min="0" max="10" step="1" value="6" />
+      </div>
+
+      <button class="primary-btn" id="btn-finish">
+        Calculate RTLX & Download Session CSV
+      </button>
+    </div>
+  </div>
+
+  <!-- SCREEN 4: Summary & Debrief -->
+  <div id="done-screen" class="modal-screen hidden">
+    <div class="card">
+      <h1 style="color: var(--success);">Session Complete & CSV Exported</h1>
+      <div id="summary-stats" style="margin-bottom:16px; line-height:1.6; font-size:16px;"></div>
+      <div style="background:#0f172a; border-left:4px solid var(--accent); padding:14px; border-radius:8px; margin-bottom:18px;">
+        <strong>Mandatory Participant Debrief Script:</strong><br/>
+        <span style="color:#cbd5e1; font-size:14px;">
+          "Thank you for participating. Please note that the 'PERFORMANCE: BELOW AVERAGE' alert and accelerating timer were automated experimental stressors designed to induce mental workload—they do not reflect your actual cognitive ability."
+        </span>
+      </div>
+      <button class="primary-btn" onclick="location.reload()">Reset for Next Participant</button>
+    </div>
+  </div>
+
+  <script>
+    // --- COLOR DEFINITIONS ---
+    const COLORS = [
+      { name: "RED", hex: "#dc2626" },
+      { name: "BLUE", hex: "#2563eb" },
+      { name: "GREEN", hex: "#16a34a" },
+      { name: "YELLOW", hex: "#ca8a04" }
+    ];
+
+    // --- STATE VARIABLES ---
+    let audioCtx = null;
+    let mainInterval = null;
+    let trialTimeout = null;
+    let trialAnimFrame = null;
+    let t2Timer = null;
+
+    let elapsedSec = 0;
+    let currentBlock = 1;
+    let responseWindowMs = 2000;
+    let consecutiveCorrect = 0;
+
+    let currentInkColor = null;
+    let currentArithValue = 1022;
+    let trialAnswered = false;
+    let trialStartTime = 0;
+
+    // Session Telemetry
+    const sessionLog = {
+      pid: "P01",
+      roomTemp: 23.0,
+      vasPre: 2,
+      vasPost: 6,
+      inputMode: "verbal",
+      totalTrials: 0,
+      correctTrials: 0,
+      errorTrials: 0,
+      timeoutTrials: 0,
+      blockStats: {
+        1: { trials: 0, correct: 0 },
+        2: { trials: 0, correct: 0 },
+        3: { trials: 0, correct: 0 },
+        4: { trials: 0, correct: 0 }
+      },
+      thermalMarkers: [],
+      rtlx: {}
+    };
+
+    // --- WEB AUDIO SYNTHESIZER (METRONOME + ERROR BUZZER) ---
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playTick() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.045);
+    }
+
+    function playErrorBuzzer() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.29);
+    }
+
+    function playCaptureChime() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+      osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1);
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.26);
+    }
+
+    // --- FRONT CAMERA INITIALIZATION ---
+    document.getElementById("btn-init-cam").addEventListener("click", async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        document.getElementById("front-cam").srcObject = stream;
+        document.getElementById("btn-init-cam").textContent = "Front Camera Active (Mirror Mode)";
+        document.getElementById("btn-init-cam").style.background = "#16a34a";
+      } catch (err) {
+        alert("Camera preview blocked (iPad Safari requires HTTPS or localhost). You can still run the full 4-minute protocol on the dark mirror frame.");
+      }
+    });
+
+    // --- START 4-MINUTE PROTOCOL ---
+    document.getElementById("btn-start").addEventListener("click", () => {
+      initAudio();
+
+      sessionLog.pid = document.getElementById("pid").value.trim() || "P01";
+      sessionLog.roomTemp = parseFloat(document.getElementById("room-temp").value) || 23.0;
+      sessionLog.vasPre = parseInt(document.getElementById("vas-pre").value, 10) || 0;
+      sessionLog.inputMode = document.getElementById("input-mode").value;
+
+      document.getElementById("setup-screen").classList.add("hidden");
+      document.getElementById("hud-top").classList.remove("hidden");
+      document.getElementById("bottom-controls").style.display = "flex";
+
+      elapsedSec = 0;
+      enterBlock(1);
+
+      mainInterval = setInterval(() => {
+        elapsedSec++;
+        playTick();
+        updateTimerHUD();
+
+        // Thermal Image Capture Cues at 0:55 (T1a), 1:55 (T1b), 2:55 (T1c), 3:55 (T1d)
+        if (elapsedSec === 55) triggerThermalCue("T1a (0:55) — CAPTURE GW192A FRAME");
+        if (elapsedSec === 115) triggerThermalCue("T1b (1:55) — CAPTURE GW192A FRAME");
+        if (elapsedSec === 175) triggerThermalCue("T1c (2:55) — CAPTURE GW192A FRAME");
+        if (elapsedSec === 235) triggerThermalCue("T1d (3:55) — CAPTURE GW192A FRAME");
+
+        // Block Transitions
+        if (elapsedSec === 60) enterBlock(2);
+        else if (elapsedSec === 120) enterBlock(3);
+        else if (elapsedSec === 180) enterBlock(4);
+        else if (elapsedSec >= 240) finishFourMinutes();
+      }, 1000);
+    });
+
+    function updateTimerHUD() {
+      const rem = Math.max(0, 240 - elapsedSec);
+      const mins = String(Math.floor(rem / 60)).padStart(2, "0");
+      const secs = String(rem % 60).padStart(2, "0");
+      document.getElementById("timer-display").textContent = `${mins}:${secs}`;
+
+      const acc = sessionLog.totalTrials > 0
+        ? Math.round((sessionLog.correctTrials / sessionLog.totalTrials) * 100)
+        : 100;
+      document.getElementById("stats-label").textContent =
+        `Accuracy: ${acc}% | Window: ${(responseWindowMs / 1000).toFixed(1)}s`;
+
+      // Show evaluative threat banner in Block 2+ if accuracy < 80% or in Block 4
+      const banner = document.getElementById("eval-banner");
+      if (currentBlock >= 2 && (acc < 80 || currentBlock === 4)) {
+        banner.style.display = "block";
+      } else {
+        banner.style.display = "none";
+      }
+    }
+
+    function triggerThermalCue(label) {
+      playCaptureChime();
+      const cue = document.getElementById("thermal-cue");
+      cue.textContent = label;
+      cue.style.display = "block";
+      sessionLog.thermalMarkers.push({ marker: label, timestampSec: elapsedSec });
+      setTimeout(() => {
+        cue.style.display = "none";
+      }, 4500);
+    }
+
+    // --- BLOCK ROUTING ---
+    function enterBlock(blockNum) {
+      currentBlock = blockNum;
+      clearTimeout(trialTimeout);
+      cancelAnimationFrame(trialAnimFrame);
+
+      const blockLabel = document.getElementById("block-label");
+      const stroopBadge = document.getElementById("stroop-badge");
+      const arithBox = document.getElementById("arithmetic-box");
+      const barWrap = document.getElementById("trial-bar-wrap");
+
+      if (blockNum === 1) {
+        blockLabel.textContent = "Block 1/4: Spatial AR Stroop";
+        responseWindowMs = 2000;
+        arithBox.style.display = "none";
+        stroopBadge.style.display = "block";
+        barWrap.style.display = "block";
+        renderStroopControls();
+        nextStroopTrial();
+      } else if (blockNum === 2) {
+        blockLabel.textContent = "Block 2/4: Adaptive Speed Stroop";
+        responseWindowMs = 1700;
+        arithBox.style.display = "none";
+        stroopBadge.style.display = "block";
+        barWrap.style.display = "block";
+        renderStroopControls();
+        nextStroopTrial();
+      } else if (blockNum === 3) {
+        blockLabel.textContent = "Block 3/4: Serial Subtraction (-13)";
+        stroopBadge.style.display = "none";
+        barWrap.style.display = "none";
+        arithBox.style.display = "block";
+        currentArithValue = 1022;
+        document.getElementById("arithmetic-rule").textContent = "Subtract 13 Aloud From:";
+        document.getElementById("arithmetic-target").textContent = currentArithValue;
+        renderArithmeticControls(13, 1022);
+      } else if (blockNum === 4) {
+        blockLabel.textContent = "Block 4/4: Dual Stroop + Serial-7";
+        responseWindowMs = 2500;
+        stroopBadge.style.display = "block";
+        barWrap.style.display = "block";
+        arithBox.style.display = "block";
+        currentArithValue = 700;
+        document.getElementById("arithmetic-rule").textContent = "Count Back by 7s From 700 + Name Ink:";
+        document.getElementById("arithmetic-target").textContent = "700 → -7";
+        renderStroopControls();
+        nextStroopTrial();
+      }
+    }
+
+    // --- STROOP TRIAL ENGINE ---
+    function nextStroopTrial() {
+      if (currentBlock !== 1 && currentBlock !== 2 && currentBlock !== 4) return;
+
+      trialAnswered = false;
+      const wordObj = COLORS[Math.floor(Math.random() * COLORS.length)];
+      let inkObj = COLORS[Math.floor(Math.random() * COLORS.length)];
+      // Force incongruent trials 80% of the time
+      if (Math.random() < 0.8) {
+        while (inkObj.name === wordObj.name) {
+          inkObj = COLORS[Math.floor(Math.random() * COLORS.length)];
+        }
+      }
+      currentInkColor = inkObj.name;
+
+      const badge = document.getElementById("stroop-badge");
+      badge.textContent = wordObj.name;
+      badge.style.color = inkObj.hex;
+
+      // Orbit badge around head perimeter (left/right upper/mid zones, avoiding center nose)
+      const positions = [
+        { top: "34%", left: "20%" },
+        { top: "34%", left: "80%" },
+        { top: "54%", left: "18%" },
+        { top: "54%", left: "82%" }
+      ];
+      const pos = positions[Math.floor(Math.random() * positions.length)];
+      badge.style.top = pos.top;
+      badge.style.left = pos.left;
+
+      trialStartTime = performance.now();
+      animateTrialBar();
+
+      clearTimeout(trialTimeout);
+      trialTimeout = setTimeout(() => {
+        if (!trialAnswered) {
+          handleStroopOutcome(false, true);
+        }
+      }, responseWindowMs);
+    }
+
+    function animateTrialBar() {
+      const fill = document.getElementById("trial-bar-fill");
+      function step(now) {
+        if (trialAnswered) return;
+        const pct = Math.max(0, 100 - ((now - trialStartTime) / responseWindowMs) * 100);
+        fill.style.width = `${pct}%`;
+        fill.style.background = pct < 30 ? "#ef4444" : "#38bdf8";
+        if (pct > 0) {
+          trialAnimFrame = requestAnimationFrame(step);
+        }
+      }
+      trialAnimFrame = requestAnimationFrame(step);
+    }
+
+    function handleStroopOutcome(isCorrect, isTimeout = false) {
+      if (trialAnswered) return;
+      trialAnswered = true;
+      clearTimeout(trialTimeout);
+      cancelAnimationFrame(trialAnimFrame);
+
+      sessionLog.totalTrials++;
+      sessionLog.blockStats[currentBlock].trials++;
+
+      if (isCorrect) {
+        sessionLog.correctTrials++;
+        sessionLog.blockStats[currentBlock].correct++;
+        consecutiveCorrect++;
+        // Adaptive staircase speed-up in Block 2
+        if (currentBlock === 2 && consecutiveCorrect >= 3) {
+          responseWindowMs = Math.max(900, responseWindowMs - 200);
+          consecutiveCorrect = 0;
+        }
+      } else {
+        playErrorBuzzer();
+        if (isTimeout) sessionLog.timeoutTrials++;
+        else sessionLog.errorTrials++;
+        consecutiveCorrect = 0;
+        if (currentBlock === 2) {
+          responseWindowMs = Math.min(2200, responseWindowMs + 100);
+        }
+      }
+
+      updateTimerHUD();
+      setTimeout(nextStroopTrial, 220);
+    }
+
+    // --- CONTROLS RENDERING ---
+    function renderStroopControls() {
+      const container = document.getElementById("bottom-controls");
+      container.innerHTML = "";
+
+      if (sessionLog.inputMode === "verbal") {
+        const btnOk = document.createElement("button");
+        btnOk.className = "arith-btn";
+        btnOk.style.background = "#16a34a";
+        btnOk.textContent = "Correct Ink Named";
+        btnOk.onclick = () => handleStroopOutcome(true);
+
+        const btnErr = document.createElement("button");
+        btnErr.className = "arith-btn";
+        btnErr.style.background = "#dc2626";
+        btnErr.textContent = "Wrong / Hesitation";
+        btnErr.onclick = () => handleStroopOutcome(false);
+
+        container.appendChild(btnOk);
+        container.appendChild(btnErr);
+      } else {
+        COLORS.forEach(c => {
+          const btn = document.createElement("button");
+          btn.className = "color-btn";
+          btn.style.background = c.hex;
+          btn.textContent = c.name;
+          btn.onclick = () => handleStroopOutcome(c.name === currentInkColor);
+          container.appendChild(btn);
+        });
+      }
+    }
+
+    function renderArithmeticControls(stepVal, resetVal) {
+      const container = document.getElementById("bottom-controls");
+      container.innerHTML = "";
+
+      const btnNext = document.createElement("button");
+      btnNext.className = "arith-btn";
+      btnNext.style.background = "#16a34a";
+      btnNext.textContent = `Correct (-${stepVal})`;
+      btnNext.onclick = () => {
+        sessionLog.totalTrials++;
+        sessionLog.correctTrials++;
+        sessionLog.blockStats[3].trials++;
+        sessionLog.blockStats[3].correct++;
+        currentArithValue -= stepVal;
+        document.getElementById("arithmetic-target").textContent = currentArithValue;
+        updateTimerHUD();
+      };
+
+      const btnReset = document.createElement("button");
+      btnReset.className = "arith-btn";
+      btnReset.style.background = "#dc2626";
+      btnReset.textContent = `Error → Reset to ${resetVal}`;
+      btnReset.onclick = () => {
+        playErrorBuzzer();
+        sessionLog.totalTrials++;
+        sessionLog.errorTrials++;
+        sessionLog.blockStats[3].trials++;
+        currentArithValue = resetVal;
+        document.getElementById("arithmetic-target").textContent = `${resetVal} (RESTART)`;
+        updateTimerHUD();
+      };
+
+      container.appendChild(btnNext);
+      container.appendChild(btnReset);
+    }
+
+    // --- END OF 4 MINUTES → T2 CAPTURE HOLD ---
+    function finishFourMinutes() {
+      clearInterval(mainInterval);
+      clearTimeout(trialTimeout);
+      cancelAnimationFrame(trialAnimFrame);
+      playCaptureChime();
+
+      document.getElementById("hud-top").classList.add("hidden");
+      document.getElementById("eval-banner").style.display = "none";
+      document.getElementById("stroop-badge").style.display = "none";
+      document.getElementById("arithmetic-box").style.display = "none";
+      document.getElementById("trial-bar-wrap").style.display = "none";
+      document.getElementById("bottom-controls").style.display = "none";
+
+      document.getElementById("t2-screen").classList.remove("hidden");
+
+      let t2Sec = 0;
+      t2Timer = setInterval(() => {
+        t2Sec++;
+        document.getElementById("t2-stopwatch").textContent = `Elapsed since task end: ${t2Sec}s`;
+      }, 1000);
+    }
+
+    document.getElementById("btn-to-tlx").addEventListener("click", () => {
+      clearInterval(t2Timer);
+      document.getElementById("t2-screen").classList.add("hidden");
+      document.getElementById("tlx-screen").classList.remove("hidden");
+    });
+
+    // --- COMPUTE RTLX & EXPORT CSV ---
+    document.getElementById("btn-finish").addEventListener("click", () => {
+      const m = parseInt(document.getElementById("tlx-mental").value, 10);
+      const p = parseInt(document.getElementById("tlx-physical").value, 10);
+      const t = parseInt(document.getElementById("tlx-temporal").value, 10);
+      const pf = parseInt(document.getElementById("tlx-perf").value, 10);
+      const ef = parseInt(document.getElementById("tlx-effort").value, 10);
+      const fr = parseInt(document.getElementById("tlx-frust").value, 10);
+      const rtlxMean = ((m + p + t + pf + ef + fr) / 6).toFixed(2);
+
+      sessionLog.vasPost = parseInt(document.getElementById("vas-post").value, 10) || 0;
+      sessionLog.rtlx = { mental: m, physical: p, temporal: t, performance: pf, effort: ef, frustration: fr, mean: rtlxMean };
+
+      const accPct = sessionLog.totalTrials > 0
+        ? ((sessionLog.correctTrials / sessionLog.totalTrials) * 100).toFixed(1)
+        : "0.0";
+
+      document.getElementById("tlx-screen").classList.add("hidden");
+      document.getElementById("done-screen").classList.remove("hidden");
+
+      document.getElementById("summary-stats").innerHTML = `
+        <strong>Participant:</strong> ${sessionLog.pid} | <strong>Room Temp:</strong> ${sessionLog.roomTemp}°C<br/>
+        <strong>Task Accuracy:</strong> ${accPct}% (${sessionLog.correctTrials}/${sessionLog.totalTrials} trials)<br/>
+        <strong>Raw NASA-TLX Score:</strong> ${rtlxMean} / 100<br/>
+        <strong>Stress VAS Shift:</strong> ${sessionLog.vasPre} (T0) → ${sessionLog.vasPost} (T2)
+      `;
+
+      downloadCSV(accPct, rtlxMean);
+    });
+
+    function downloadCSV(accPct, rtlxMean) {
+      const headers = [
+        "Participant_ID", "Date_ISO", "Room_Temp_C", "Input_Mode",
+        "VAS_Pre_T0", "VAS_Post_T2", "VAS_Delta",
+        "Total_Trials", "Correct_Trials", "Error_Trials", "Timeout_Trials", "Accuracy_Pct",
+        "TLX_Mental", "TLX_Physical", "TLX_Temporal", "TLX_Performance", "TLX_Effort", "TLX_Frustration", "RTLX_Mean",
+        "IR_Forehead_T0_Mean", "GW192A_Forehead_T0_Mean", "GW192A_Nose_T0_Mean",
+        "GW192A_Nose_T1a_0m55", "GW192A_Nose_T1b_1m55", "GW192A_Nose_T1c_2m55", "GW192A_Nose_T1d_3m55",
+        "IR_Forehead_T2_Mean", "GW192A_Forehead_T2_Mean", "GW192A_Nose_T2_Mean"
+      ];
+
+      const row = [
+        sessionLog.pid,
+        new Date().toISOString(),
+        sessionLog.roomTemp,
+        sessionLog.inputMode,
+        sessionLog.vasPre,
+        sessionLog.vasPost,
+        sessionLog.vasPost - sessionLog.vasPre,
+        sessionLog.totalTrials,
+        sessionLog.correctTrials,
+        sessionLog.errorTrials,
+        sessionLog.timeoutTrials,
+        accPct,
+        sessionLog.rtlx.mental,
+        sessionLog.rtlx.physical,
+        sessionLog.rtlx.temporal,
+        sessionLog.rtlx.performance,
+        sessionLog.rtlx.effort,
+        sessionLog.rtlx.frustration,
+        rtlxMean,
+        "", "", "", "", "", "", "", "", "", "" // Empty columns ready for your IR & GW192A ROI entries
+      ];
+
+      const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), row.join(",")].join("\n");
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `${sessionLog.pid}_AR_Stress_Session.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
